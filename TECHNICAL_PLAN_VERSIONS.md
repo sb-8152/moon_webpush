@@ -5,7 +5,7 @@
 - 状态：v1.0 已实现
 - 实现状态：v0.1、v0.2、v0.3、v1.0 已实现
 - 相关文档：
-  - [项目申报书](README.md)
+  - [项目说明](README.md)
   - [赛事要求摘要](HACKATHON_REQUIREMENTS.md)
   - [v0.1 最小 MVP 技术设计](MVP_TECHNICAL_DESIGN.md)
 

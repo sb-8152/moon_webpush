@@ -3,7 +3,7 @@
 - 文档版本：0.1
 - 日期：2026-12-16
 - 状态：草案
-- 相关文档：[项目申报书](README.md)、[赛事要求摘要](HACKATHON_REQUIREMENTS.md)、[技术方案版本路线](TECHNICAL_PLAN_VERSIONS.md)
+- 相关文档：[项目说明](README.md)、[赛事要求摘要](HACKATHON_REQUIREMENTS.md)、[技术方案版本路线](TECHNICAL_PLAN_VERSIONS.md)
 - 目标读者：实现者、评审、联调方
 
 ## 1. 目标
