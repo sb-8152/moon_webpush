@@ -40,7 +40,7 @@ moon_webpush 拟为 MoonBit 服务端补齐 Web Push 发送链路。MoonBit 现�
 
 ## 项目目标
 
-moon_webpush 是 MoonBit 的 Web Push 发送库，当前 v0.1 实现服务端发送闭环：
+moon_webpush 是 MoonBit 的 Web Push 发送库，当前 v0.2 实现服务端发送闭环：
 
 - PushSubscription JSON 解析与字段校验；
 - VAPID P-256 密钥、ES256 JWT 与 `Authorization` 头；
@@ -48,9 +48,12 @@ moon_webpush 是 MoonBit 的 Web Push 发送库，当前 v0.1 实现服务端发
 - 请求头构造（Authorization、TTL、Urgency、Topic、Content-Encoding）；
 - Push Service 响应分类、Retry-After 和订阅失效标记；
 - `Transport` 抽象、内存 Mock 和 native HTTP 适配器；
+- 多租户 VAPID token 缓存（按 origin、密钥标识、subject 隔离）；
+- 可选重试策略（408/429/5xx，受 TTL 和 Retry-After 约束）；
+- endpoint 主机白名单校验；
 - 可运行示例、CLI 和自动化测试。
 
-库内不保存订阅、私钥或重试队列；网络 I/O 通过 `Transport` 注入。
+库内不保存订阅、私钥或重试队列；网络 I/O 通过 `Transport` 注入。VAPID token 缓存使用调用方创建的 `VapidTokenCache`。
 
 ## 环境要求
 
@@ -132,9 +135,14 @@ moon run --target wasm cmd/main
 
 - `parse_subscription(text)`：解析并校验 PushSubscription JSON；
 - `VapidConfig::new(private_key, subject)`：构造 VAPID 配置；
-- `SendOptions::new()`：默认 TTL、Urgency 和可选 Topic；
+- `SendOptions::new()`：默认 TTL、Urgency、Topic 和 `allowed_hosts`；
 - `build_request(...)`：构造 HTTP 请求，可单独测试；
+- `build_request_cached(...)`：使用 VAPID token 缓存构造请求；
 - `send(transport, subscription, payload, vapid, options)`：异步发送入口；
+- `send_cached(...)`：带 VAPID token 缓存的异步发送；
+- `send_with_retry(..., RetryPolicy::new())`：可选重试发送；
+- `VapidTokenCache`：按 origin、密钥指纹、subject 隔离的内存 token 缓存；
+- `RetryPolicy`：最大尝试次数、退避延迟和 Retry-After 策略；
 - `classify_response(response)`：HTTP 响应分类；
 - `MockTransport`：确定性测试传输；
 - `transport_native::NativeHttpTransport`：native HTTP 适配器。
@@ -155,9 +163,59 @@ moon test --target wasm
 - 加密空载荷与零字节明文的差异；
 - 请求头和发送选项校验；
 - 响应状态码、Retry-After 和订阅失效标记；
-- MockTransport 的异步发送闭环。
+- MockTransport 的异步发送闭环；
+- VAPID token 缓存的跨路径复用、租户隔离、subject 隔离和过期刷新；
+- 可选重试：临时错误重试、最大尝试次数、TTL 限制、Retry-After；
+- endpoint 主机白名单。
 
 CI 位于 `.github/workflows/ci.yml`，覆盖检查、格式、构建和测试。
+
+## v0.2 可选能力
+
+### 多租户 VAPID token 缓存
+
+缓存键包含 endpoint origin、VAPID 私钥指纹和 subject。不同租户、不同密钥或不同 subject 不会共享 token。
+
+```moonbit
+let cache = @webpush.VapidTokenCache::new()
+let result = @webpush.send_cached(
+  transport,
+  cache,
+  subscription,
+  payload,
+  vapid,
+  options,
+)
+```
+
+### 可选重试
+
+基础 `send` 不会自动重试。需要重试时显式使用 `send_with_retry`：
+
+```moonbit
+let policy = @webpush.RetryPolicy::new()
+let result = @webpush.send_with_retry(
+  transport,
+  subscription,
+  payload,
+  vapid,
+  options,
+  policy,
+)
+```
+
+重试只针对 408、429 和 5xx；等待时间受 `TTL` 约束，并优先尊重 `Retry-After`。库不提供持久化重试队列或定时调度。
+
+### endpoint 主机白名单
+
+```moonbit
+let options = {
+  ttl: 3600,
+  urgency: Normal,
+  topic: None,
+  allowed_hosts: Some(["push.example.net"]),
+}
+```
 
 ## 当前范围
 
