@@ -1,0 +1,21 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "sb-8152/moon_webpush/transport_host"
+
+import {
+  "sb-8152/moon_webpush",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct CallbackTransport {
+  handler : async (@moon_webpush.HttpRequest) -> Result[@moon_webpush.HttpResponse, @moon_webpush.TransportError]
+}
+pub fn CallbackTransport::new(async (@moon_webpush.HttpRequest) -> Result[@moon_webpush.HttpResponse, @moon_webpush.TransportError]) -> Self
+pub impl @moon_webpush.Transport for CallbackTransport
+
+// Type aliases
+
+// Traits

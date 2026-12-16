@@ -138,6 +138,13 @@ pub(all) enum SubscriptionState {
   Unknown
 }
 
+pub struct TimeoutTransport {
+  inner : &Transport
+  timeout_ms : Int32
+}
+pub fn TimeoutTransport::new(&Transport, Int32) -> Self
+pub impl Transport for TimeoutTransport
+
 #derive(Eq, @debug.Debug)
 pub(all) struct TransportError {
   message : String

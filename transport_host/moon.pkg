@@ -1,0 +1,4 @@
+import {
+  "moonbitlang/core/async",
+  "sb-8152/moon_webpush" @webpush,
+}
