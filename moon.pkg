@@ -17,3 +17,7 @@ import {
   "moonbitstack/moonseed",
   "moonbitstack/moonseed/system" @rng,
 }
+
+import {
+  "moonbitlang/core/bench",
+} for "test"
