@@ -22,8 +22,17 @@ jobs:
       - name: Update registry
         run: moon update
 
-      - name: Check
+      - name: Check wasm
         run: moon check --target wasm
+
+      - name: Check native
+        run: moon check --target native
+
+      - name: Check JS
+        run: moon check --target js
+
+      - name: Check wasm-gc host transport
+        run: moon check --target wasm-gc transport_host
 
       - name: Format check
         run: |
@@ -33,5 +42,11 @@ jobs:
       - name: Build
         run: moon build --target wasm
 
-      - name: Test
+      - name: Test wasm
         run: moon test --target wasm
+
+      - name: Test native
+        run: moon test --target native
+
+      - name: Test JS
+        run: moon test --target js
