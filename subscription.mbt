@@ -1,6 +1,8 @@
 ///|
-pub fn parse_subscription(text : String) -> Result[PushSubscription, WebPushError] {
-  let value = try @json.parse(text) catch {
+pub fn parse_subscription(
+  text : String,
+) -> Result[PushSubscription, WebPushError] {
+  let value = @json.parse(text) catch {
     _ => return Err(InvalidSubscription("invalid subscription JSON"))
   }
   parse_subscription_json(value)
@@ -25,7 +27,8 @@ pub fn parse_subscription_json(
   let expiration_time = match obj.get("expirationTime") {
     None | Some(@json.Json::Null) => None
     Some(@json.Json::Number(ms, ..)) => Some(ms.to_int64())
-    _ => return Err(InvalidSubscription("expirationTime must be a number or null"))
+    _ =>
+      return Err(InvalidSubscription("expirationTime must be a number or null"))
   }
   let keys = match obj.get("keys") {
     Some(@json.Json::Object(keys)) => keys
@@ -41,15 +44,19 @@ pub fn parse_subscription_json(
   }
   let p256dh = match base64url_decode(p256dh_text) {
     Ok(bytes) => bytes
-    Err(_) => return Err(InvalidSubscription("keys.p256dh is not valid base64url"))
+    Err(_) =>
+      return Err(InvalidSubscription("keys.p256dh is not valid base64url"))
   }
   let auth = match base64url_decode(auth_text) {
     Ok(bytes) => bytes
-    Err(_) => return Err(InvalidSubscription("keys.auth is not valid base64url"))
+    Err(_) =>
+      return Err(InvalidSubscription("keys.auth is not valid base64url"))
   }
   if p256dh.length() != 65 || p256dh[0] != b'\x04' {
     return Err(
-      InvalidSubscription("keys.p256dh must be an uncompressed P-256 public key"),
+      InvalidSubscription(
+        "keys.p256dh must be an uncompressed P-256 public key",
+      ),
     )
   }
   let valid_point = try {
@@ -64,5 +71,5 @@ pub fn parse_subscription_json(
   if auth.length() != 16 {
     return Err(InvalidSubscription("keys.auth must be 16 bytes"))
   }
-  Ok({ endpoint, expiration_time, p256dh, auth })
+  Ok({ endpoint, expiration_time, p256dh, auth, })
 }

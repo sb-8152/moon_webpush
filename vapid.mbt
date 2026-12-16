@@ -23,7 +23,7 @@ pub fn build_vapid_authorization_at(
   if config.private_key.length() != 32 {
     return Err(InvalidVapid("VAPID private key must be 32 bytes"))
   }
-  let signer = try @ecdsa.PrivateKey::new(
+  let signer = @ecdsa.PrivateKey::new(
     config.private_key[:],
     curve=@curve.Curve::P256,
   ) catch {
@@ -31,7 +31,9 @@ pub fn build_vapid_authorization_at(
   }
   let public_key = signer.public().bytes()
   if public_key.length() != 65 || public_key[0] != b'\x04' {
-    return Err(InvalidVapid("failed to derive an uncompressed P-256 public key"))
+    return Err(
+      InvalidVapid("failed to derive an uncompressed P-256 public key"),
+    )
   }
   let expiration = now_ms / 1000UL + 3600UL
   let header = "{\"alg\":\"ES256\",\"typ\":\"JWT\"}"

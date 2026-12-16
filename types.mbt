@@ -17,7 +17,7 @@ pub(all) struct SendOptions {
 
 ///|
 pub fn SendOptions::new() -> SendOptions {
-  { ttl: 86400, urgency: Normal, topic: None }
+  { ttl: 86400, urgency: Normal, topic: None, }
 }
 
 ///|
@@ -29,7 +29,7 @@ pub(all) struct VapidConfig {
 
 ///|
 pub fn VapidConfig::new(private_key : Bytes, subject : String) -> VapidConfig {
-  { private_key, subject }
+  { private_key, subject, }
 }
 
 ///|
@@ -66,7 +66,7 @@ pub(all) struct TransportError {
 
 ///|
 pub fn TransportError::new(message : String) -> TransportError {
-  { message: message }
+  { message, }
 }
 
 ///|
@@ -136,7 +136,7 @@ pub(all) struct MockTransport {
 pub fn MockTransport::new(
   responses : Array[Result[HttpResponse, TransportError]],
 ) -> MockTransport {
-  { responses, requests: [] }
+  { responses, requests: [], }
 }
 
 ///|

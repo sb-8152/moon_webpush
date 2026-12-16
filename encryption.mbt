@@ -35,12 +35,7 @@ fn record_size_bytes() -> Bytes {
 
 ///|
 fn key_info(ua_public : BytesView, as_public : BytesView) -> Bytes {
-  combine([
-    @utf8.encode("WebPush: info"[:]),
-    b"\x00"[:],
-    ua_public,
-    as_public,
-  ])
+  combine([@utf8.encode("WebPush: info"[:]), b"\x00"[:], ua_public, as_public])
 }
 
 ///|
@@ -52,7 +47,9 @@ fn encrypt_payload_with(
   salt : BytesView,
 ) -> Result[Bytes, WebPushError] {
   if ua_public.length() != 65 || ua_public[0] != b'\x04' {
-    return Err(InvalidSubscription("p256dh must be a 65-byte uncompressed P-256 point"))
+    return Err(
+      InvalidSubscription("p256dh must be a 65-byte uncompressed P-256 point"),
+    )
   }
   if auth.length() != 16 {
     return Err(InvalidSubscription("auth secret must be 16 bytes"))
@@ -64,15 +61,14 @@ fn encrypt_payload_with(
     return Err(CryptoError("salt must be 16 bytes"))
   }
   if payload.length() > MAX_PLAINTEXT {
-    return Err(InvalidRequest("payload exceeds the Web Push single-record limit"))
+    return Err(
+      InvalidRequest("payload exceeds the Web Push single-record limit"),
+    )
   }
-  let as_public = try @ecdh.public(
-    ephemeral_private[:],
-    curve=@curve.Curve::P256,
-  ) catch {
+  let as_public = @ecdh.public(ephemeral_private[:], curve=@curve.Curve::P256) catch {
     _ => return Err(CryptoError("invalid ephemeral P-256 private key"))
   }
-  let ecdh_secret = try @ecdh.shared(
+  let ecdh_secret = @ecdh.shared(
     ephemeral_private[:],
     ua_public[:],
     curve=@curve.Curve::P256,
@@ -94,10 +90,10 @@ fn encrypt_payload_with(
   ])
   let nonce = @hkdf.expand(prk, info=nonce_info[:], len=12)
   let plaintext = combine([payload, b"\x02"[:]])
-  let cipher = try @aes.Cipher::new(cek[:]) catch {
+  let cipher = @aes.Cipher::new(cek[:]) catch {
     _ => return Err(CryptoError("AES-128 key setup failed"))
   }
-  let gcm = try @gcm.Gcm::new(cipher) catch {
+  let gcm = @gcm.Gcm::new(cipher) catch {
     _ => return Err(CryptoError("AES-128-GCM setup failed"))
   }
   let encrypted = gcm.seal(nonce=nonce[:], plain=plaintext[:])
@@ -117,22 +113,13 @@ pub fn encrypt_aes128gcm(
   auth : BytesView,
   payload : BytesView,
 ) -> Result[Bytes, WebPushError] {
-  let salt = try @moonseed.bytes(16, @rng.source) catch {
+  let salt = @moonseed.bytes(16, @rng.source) catch {
     _ => return Err(CryptoError("system random source is unavailable"))
   }
-  let ephemeral_private = try @ecdh.generate(
-    @rng.source,
-    curve=@curve.Curve::P256,
-  ) catch {
+  let ephemeral_private = @ecdh.generate(@rng.source, curve=@curve.Curve::P256) catch {
     _ => return Err(CryptoError("system random source is unavailable"))
   }
-  encrypt_payload_with(
-    ua_public,
-    auth,
-    payload,
-    ephemeral_private[:],
-    salt[:],
-  )
+  encrypt_payload_with(ua_public, auth, payload, ephemeral_private[:], salt[:])
 }
 
 ///|

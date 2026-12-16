@@ -18,13 +18,14 @@ test "RFC 8291 Appendix A vector" {
   let expected_body = decode_or_fail(
     "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN",
   )
-  let body = match encrypt_payload_with(
-    ua_public[:],
-    auth[:],
-    payload[:],
-    as_private[:],
-    salt[:],
-  ) {
+  let body = match
+    encrypt_payload_with(
+      ua_public[:],
+      auth[:],
+      payload[:],
+      as_private[:],
+      salt[:],
+    ) {
     Ok(body) => body
     Err(_) => fail("encryption failed")
   }
