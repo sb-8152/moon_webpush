@@ -1,0 +1,155 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "sb-8152/moon_webpush"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub const MAX_PLAINTEXT : Int32 = 3993
+
+pub fn base64url_decode(String) -> Result[Bytes, String]
+
+pub fn base64url_encode(BytesView) -> String
+
+pub fn build_request(PushSubscription, Bytes?, VapidConfig, SendOptions) -> Result[HttpRequest, WebPushError]
+
+pub fn build_vapid_authorization(VapidConfig, String) -> Result[String, WebPushError]
+
+pub fn build_vapid_authorization_at(VapidConfig, String, UInt64) -> Result[String, WebPushError]
+
+pub fn classify_response(HttpResponse) -> DeliveryResult
+
+pub fn encrypt_aes128gcm(BytesView, BytesView, BytesView) -> Result[Bytes, WebPushError]
+
+pub fn encrypted_record_overhead() -> Int32
+
+pub fn endpoint_origin(String) -> Result[String, WebPushError]
+
+pub fn excerpt(Bytes, limit? : Int32) -> String
+
+pub fn hex_decode(String) -> Result[Bytes, String]
+
+pub fn parse_subscription(String) -> Result[PushSubscription, WebPushError]
+
+pub fn parse_subscription_json(@json.Json) -> Result[PushSubscription, WebPushError]
+
+pub async fn send(&Transport, PushSubscription, Bytes?, VapidConfig, SendOptions) -> Result[DeliveryResult, WebPushError]
+
+pub fn utf8_bytes(String) -> Bytes
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct DeliveryResult {
+  status : Int32
+  outcome : ResponseOutcome
+  retryable : Bool
+  retry_after : RetryHint?
+  subscription_state : SubscriptionState
+  body_excerpt : String?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct HttpRequest {
+  verb : String
+  url : String
+  headers : Map[String, String]
+  body : Bytes?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct HttpResponse {
+  status : Int32
+  headers : Map[String, String]
+  body : Bytes
+}
+
+pub(all) struct MockTransport {
+  responses : Array[Result[HttpResponse, TransportError]]
+  requests : Array[HttpRequest]
+}
+pub fn MockTransport::new(Array[Result[HttpResponse, TransportError]]) -> Self
+pub impl Transport for MockTransport
+
+#derive(Eq, @debug.Debug)
+pub(all) struct PushSubscription {
+  endpoint : String
+  expiration_time : Int64?
+  p256dh : Bytes
+  auth : Bytes
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ResponseOutcome {
+  Success
+  InvalidRequest
+  VapidRejected
+  SubscriptionNotFound
+  Timeout
+  SubscriptionGone
+  PayloadTooLarge
+  RateLimited
+  ServerError
+  Unexpected
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct RetryHint {
+  raw : String
+  seconds : Int32?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SendOptions {
+  ttl : Int32
+  urgency : Urgency
+  topic : String?
+}
+pub fn SendOptions::new() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SubscriptionState {
+  Active
+  Invalid
+  Unknown
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TransportError {
+  message : String
+}
+pub fn TransportError::new(String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Urgency {
+  VeryLow
+  Low
+  Normal
+  High
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct VapidConfig {
+  private_key : Bytes
+  subject : String
+}
+pub fn VapidConfig::new(Bytes, String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum WebPushError {
+  InvalidSubscription(String)
+  InvalidRequest(String)
+  InvalidVapid(String)
+  CryptoError(String)
+  TransportError(TransportError)
+}
+
+// Type aliases
+
+// Traits
+pub(open) trait Transport {
+  async fn send(Self, HttpRequest) -> Result[HttpResponse, TransportError]
+}
