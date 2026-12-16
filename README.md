@@ -40,7 +40,7 @@ moon_webpush 拟为 MoonBit 服务端补齐 Web Push 发送链路。MoonBit 现�
 
 ## 项目目标
 
-moon_webpush 是 MoonBit 的 Web Push 发送库，当前 v0.2 实现服务端发送闭环：
+moon_webpush 是 MoonBit 的 Web Push 发送库，当前 v0.3 实现服务端发送闭环：
 
 - PushSubscription JSON 解析与字段校验；
 - VAPID P-256 密钥、ES256 JWT 与 `Authorization` 头；
@@ -51,6 +51,9 @@ moon_webpush 是 MoonBit 的 Web Push 发送库，当前 v0.2 实现服务端发
 - 多租户 VAPID token 缓存（按 origin、密钥标识、subject 隔离）；
 - 可选重试策略（408/429/5xx，受 TTL 和 Retry-After 约束）；
 - endpoint 主机白名单校验；
+- 服务端 JS Fetch 适配器；
+- wasm-gc / 宿主注入的 `CallbackTransport`；
+- 超时包装器 `TimeoutTransport`；
 - 可运行示例、CLI 和自动化测试。
 
 库内不保存订阅、私钥或重试队列；网络 I/O 通过 `Transport` 注入。VAPID token 缓存使用调用方创建的 `VapidTokenCache`。
@@ -145,7 +148,10 @@ moon run --target wasm cmd/main
 - `RetryPolicy`：最大尝试次数、退避延迟和 Retry-After 策略；
 - `classify_response(response)`：HTTP 响应分类；
 - `MockTransport`：确定性测试传输；
-- `transport_native::NativeHttpTransport`：native HTTP 适配器。
+- `transport_native::NativeHttpTransport`：native HTTP 适配器；
+- `transport_js::JsFetchTransport`：服务端 JavaScript/边缘运行时的 Fetch 适配器；
+- `transport_host::CallbackTransport`：由宿主注入网络回调；
+- `TimeoutTransport`：为另一个 Transport 增加超时取消。
 
 ## 测试与 CI
 
@@ -166,7 +172,8 @@ moon test --target wasm
 - MockTransport 的异步发送闭环；
 - VAPID token 缓存的跨路径复用、租户隔离、subject 隔离和过期刷新；
 - 可选重试：临时错误重试、最大尝试次数、TTL 限制、Retry-After；
-- endpoint 主机白名单。
+- endpoint 主机白名单；
+- JS Fetch 方法映射、宿主回调 Transport、超时 Transport。
 
 CI 位于 `.github/workflows/ci.yml`，覆盖检查、格式、构建和测试。
 
@@ -217,6 +224,44 @@ let options = {
 }
 ```
 
+## v0.3 多运行时
+
+### JS Fetch 适配器
+
+`transport_js::JsFetchTransport` 使用宿主提供的 Fetch 实现 `Transport`。它面向 Node.js、边缘 JS 等**服务端**运行时，不是浏览器页面发送 Web Push 的入口。
+
+```moonbit
+let transport = @transport_js.JsFetchTransport::new()
+let result = @webpush.send(
+  transport,
+  subscription,
+  payload,
+  vapid,
+  options,
+)
+```
+
+### wasm-gc 宿主 Transport
+
+`transport_host::CallbackTransport` 不内置网络栈。宿主把 `async (HttpRequest) -> Result[HttpResponse, TransportError]` 回调注入即可：
+
+```moonbit
+let transport = @transport_host.CallbackTransport::new(
+  async fn(request) -> Result[HttpResponse, TransportError] {
+    // 由宿主调用其网络能力并返回 HttpResponse
+    Ok({ status: 201, headers: Map([]), body: b"" })
+  },
+)
+```
+
+### 超时
+
+`TimeoutTransport` 包装任意 `Transport`，超时后返回传输错误；调用方取消外层 async 任务时，底层异步 I/O 也可随之取消。
+
+```moonbit
+let transport = TimeoutTransport::new(native, 5000)
+```
+
 ## 当前范围
 
 当前版本聚焦服务端发送协议层，不包含：
@@ -224,7 +269,6 @@ let options = {
 - 浏览器端 Service Worker 订阅代码和 PushManager；
 - Push Service、FCM/APNs 直连；
 - 通知模板、订阅存储、定时任务和持久化重试队列；
-- JS Fetch 适配器和 wasm-gc 宿主网络适配；
 - 旧式 `aesgcm` 编码。
 
 ## 参考与许可证
