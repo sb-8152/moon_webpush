@@ -2,3 +2,6 @@ import {
   "moonbitlang/core/async",
   "sb-8152/moon_webpush" @webpush,
 }
+
+// The async package is required by the whitebox test driver.
+warnings = "-29"
