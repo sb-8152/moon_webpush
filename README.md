@@ -40,7 +40,7 @@ moon_webpush 拟为 MoonBit 服务端补齐 Web Push 发送链路。MoonBit 现�
 
 ## 项目目标
 
-moon_webpush 是 MoonBit 的 Web Push 发送库，当前 v0.3 实现服务端发送闭环：
+moon_webpush 是 MoonBit 的 Web Push 发送库，当前 v1.0 实现服务端发送闭环：
 
 - PushSubscription JSON 解析与字段校验；
 - VAPID P-256 密钥、ES256 JWT 与 `Authorization` 头；
@@ -54,6 +54,9 @@ moon_webpush 是 MoonBit 的 Web Push 发送库，当前 v0.3 实现服务端发
 - 服务端 JS Fetch 适配器；
 - wasm-gc / 宿主注入的 `CallbackTransport`；
 - 超时包装器 `TimeoutTransport`；
+- VAPID 密钥对生成与轮换辅助；
+- 可选 legacy `aesgcm` 兼容模块（独立 package）；
+- 基准测试；
 - 可运行示例、CLI 和自动化测试。
 
 库内不保存订阅、私钥或重试队列；网络 I/O 通过 `Transport` 注入。VAPID token 缓存使用调用方创建的 `VapidTokenCache`。
@@ -151,7 +154,9 @@ moon run --target wasm cmd/main
 - `transport_native::NativeHttpTransport`：native HTTP 适配器；
 - `transport_js::JsFetchTransport`：服务端 JavaScript/边缘运行时的 Fetch 适配器；
 - `transport_host::CallbackTransport`：由宿主注入网络回调；
-- `TimeoutTransport`：为另一个 Transport 增加超时取消。
+- `TimeoutTransport`：为另一个 Transport 增加超时取消；
+- `VapidKeyPair`：生成 VAPID P-256 密钥对并提供配置；
+- `legacy_aesgcm::encrypt_legacy_aesgcm`：可选 legacy `aesgcm` 消息加密。
 
 ## 测试与 CI
 
@@ -173,7 +178,9 @@ moon test --target wasm
 - VAPID token 缓存的跨路径复用、租户隔离、subject 隔离和过期刷新；
 - 可选重试：临时错误重试、最大尝试次数、TTL 限制、Retry-After；
 - endpoint 主机白名单；
-- JS Fetch 方法映射、宿主回调 Transport、超时 Transport。
+- JS Fetch 方法映射、宿主回调 Transport、超时 Transport；
+- VAPID 密钥对生成与签名配置；
+- legacy `aesgcm` draft-04 测试向量。
 
 CI 位于 `.github/workflows/ci.yml`，覆盖检查、格式、构建和测试。
 
@@ -262,14 +269,47 @@ let transport = @transport_host.CallbackTransport::new(
 let transport = TimeoutTransport::new(native, 5000)
 ```
 
+## v1.0 稳定版
+
+### VAPID 密钥对生成与轮换
+
+```moonbit
+let pair = @webpush.VapidKeyPair::generate()
+let config = pair.config("mailto:you@example.com")
+let public_key = pair.public_key_b64url()
+```
+
+更换密钥时生成新的 `VapidKeyPair` 并使用新的 `VapidConfig` 即可；如果使用了 `VapidTokenCache`，不同私钥指纹会自然产生不同缓存键。
+
+### legacy aesgcm 兼容模块
+
+`legacy_aesgcm` 是独立 package，不进入核心发送路径。它实现 draft-ietf-webpush-encryption-04 的 `aesgcm` 单记录加密，返回密文以及 `Content-Encoding`、`Content-Type`、`Encryption`、`Crypto-Key` 头；VAPID、TTL 等头由调用方组合。
+
+```moonbit
+let legacy = @legacy_aesgcm.encrypt_legacy_aesgcm(
+  subscription.p256dh[:],
+  subscription.auth[:],
+  payload[:],
+)
+```
+
+### 基准测试
+
+```bash
+moon bench --target wasm
+```
+
+基准覆盖 VAPID/请求构造、加密请求构造和响应分类。
+
 ## 当前范围
 
 当前版本聚焦服务端发送协议层，不包含：
 
 - 浏览器端 Service Worker 订阅代码和 PushManager；
 - Push Service、FCM/APNs 直连；
-- 通知模板、订阅存储、定时任务和持久化重试队列；
-- 旧式 `aesgcm` 编码。
+- 通知模板、订阅存储、定时任务和持久化重试队列。
+
+默认发送路径只使用 RFC 8291 `aes128gcm`；legacy `aesgcm` 仅在独立 `legacy_aesgcm` 包中提供。
 
 ## 参考与许可证
 
