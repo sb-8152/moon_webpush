@@ -1,0 +1,21 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "sb-8152/moon_webpush/legacy_aesgcm"
+
+import {
+  "sb-8152/moon_webpush",
+}
+
+// Values
+pub fn encrypt_legacy_aesgcm(BytesView, BytesView, BytesView) -> Result[LegacyAesGcmRequest, @moon_webpush.WebPushError]
+
+// Errors
+
+// Types and methods
+pub struct LegacyAesGcmRequest {
+  body : Bytes
+  headers : Map[String, String]
+}
+
+// Type aliases
+
+// Traits
