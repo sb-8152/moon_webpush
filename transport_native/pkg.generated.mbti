@@ -1,0 +1,20 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "sb-8152/moon_webpush/transport_native"
+
+import {
+  "sb-8152/moon_webpush",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct NativeHttpTransport {
+}
+pub fn NativeHttpTransport::new() -> Self
+pub impl @moon_webpush.Transport for NativeHttpTransport
+
+// Type aliases
+
+// Traits
