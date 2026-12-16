@@ -191,7 +191,7 @@ cek = HKDF-Expand(prk, "Content-Encoding: aes128gcm" || 0x00, 16)
 nonce = HKDF-Expand(prk, "Content-Encoding: nonce" || 0x00, 12)
 
 body = salt                               # 16 bytes
-    || little_endian_u32(rs)              # 4096
+    || big_endian_u32(rs)                # 4096 (network byte order)
     || 65                                 # idlen
     || as_public                          # 65 bytes
     || AES-128-GCM(cek, nonce, payload || 0x02)  # 含 16 字节 tag
