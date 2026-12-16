@@ -33,3 +33,145 @@ moon_webpush 拟为 MoonBit 服务端补齐 Web Push 发送链路。MoonBit 现�
 
 ## 项目来源与参考说明
 本项目为自主设计实现，未直接移植第三方项目代码。协议依据 RFC 8030、RFC 8291、RFC 8292、RFC 8188；互操作测试对照 web-push-libs/web-push（https://github.com/web-push-libs/web-push，MIT）的公开行为和测试向量，不引入其源码。README 将按验收要求注明参考项目、链接、许可证和参考范围。
+
+---
+
+# moon_webpush 项目说明
+
+## 项目目标
+
+moon_webpush 是 MoonBit 的 Web Push 发送库，当前 v0.1 实现服务端发送闭环：
+
+- PushSubscription JSON 解析与字段校验；
+- VAPID P-256 密钥、ES256 JWT 与 `Authorization` 头；
+- RFC 8291 / RFC 8188 `aes128gcm` 载荷加密；
+- 请求头构造（Authorization、TTL、Urgency、Topic、Content-Encoding）；
+- Push Service 响应分类、Retry-After 和订阅失效标记；
+- `Transport` 抽象、内存 Mock 和 native HTTP 适配器；
+- 可运行示例、CLI 和自动化测试。
+
+库内不保存订阅、私钥或重试队列；网络 I/O 通过 `Transport` 注入。
+
+## 环境要求
+
+- MoonBit 工具链：`0.1.20261207` 或更新版本；
+- 测试当前可在 `wasm` 目标运行；
+- 使用 native 测试或 native HTTP 适配器时，需要本机有 C 编译器（`cc`/`gcc`/`clang`）。
+
+## 安装
+
+从 mooncakes.io 安装（发布后可用）：
+
+```bash
+moon add sb-8152/moon_webpush
+```
+
+从源码使用：
+
+```bash
+git clone https://github.com/sb-8152/moon_webpush.git
+cd moon_webpush
+moon version --all
+```
+
+## 最小示例
+
+仓库自带一个可重复运行的 Mock 示例：
+
+```bash
+moon run --target wasm examples/mock_send
+```
+
+预期输出：
+
+```text
+status=201
+retryable=false
+subscription=active
+```
+
+示例源码在 `examples/mock_send/main.mbt`。它解析一个浏览器 PushSubscription、构造 VAPID 配置、加密 payload，并通过 `MockTransport` 返回 201。真实发送时将 `MockTransport` 换成 `NativeHttpTransport`：
+
+```moonbit
+let native = @transport_native.NativeHttpTransport::new()
+let result = @webpush.send(
+  native,
+  subscription,
+  payload,
+  @webpush.VapidConfig::new(private_key, "mailto:you@example.com"),
+  @webpush.SendOptions::new(),
+)
+```
+
+## CLI 使用
+
+CLI 通过环境变量接收输入：
+
+| 环境变量 | 说明 |
+|---|---|
+| `WEBPUSH_SUBSCRIPTION` | PushSubscription JSON |
+| `WEBPUSH_VAPID_PRIVATE_KEY` | VAPID P-256 私钥，32 字节，base64url |
+| `WEBPUSH_VAPID_SUBJECT` | `mailto:...` 或 `https://...` |
+| `WEBPUSH_PAYLOAD` | 可选，待发送文本 |
+| `WEBPUSH_MOCK` | 设为 `1` 时使用 MockTransport |
+
+PowerShell 示例：
+
+```powershell
+$env:WEBPUSH_SUBSCRIPTION = Get-Content examples/subscription.json -Raw
+$env:WEBPUSH_VAPID_PRIVATE_KEY = "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"
+$env:WEBPUSH_VAPID_SUBJECT = "mailto:test@example.com"
+$env:WEBPUSH_PAYLOAD = "hello from moon_webpush"
+$env:WEBPUSH_MOCK = "1"
+moon run --target wasm cmd/main
+```
+
+去掉 `WEBPUSH_MOCK` 后会使用 native HTTP 适配器发送到真实订阅 endpoint。`examples/subscription.json` 是测试用占位订阅，不能用于真实投递。
+
+## 库 API 概览
+
+- `parse_subscription(text)`：解析并校验 PushSubscription JSON；
+- `VapidConfig::new(private_key, subject)`：构造 VAPID 配置；
+- `SendOptions::new()`：默认 TTL、Urgency 和可选 Topic；
+- `build_request(...)`：构造 HTTP 请求，可单独测试；
+- `send(transport, subscription, payload, vapid, options)`：异步发送入口；
+- `classify_response(response)`：HTTP 响应分类；
+- `MockTransport`：确定性测试传输；
+- `transport_native::NativeHttpTransport`：native HTTP 适配器。
+
+## 测试与 CI
+
+运行测试：
+
+```bash
+moon test --target wasm
+```
+
+当前测试覆盖：
+
+- PushSubscription 合法/非法输入；
+- VAPID JWT 生成、签名校验和 claims；
+- RFC 8291 Appendix A 官方测试向量；
+- 加密空载荷与零字节明文的差异；
+- 请求头和发送选项校验；
+- 响应状态码、Retry-After 和订阅失效标记；
+- MockTransport 的异步发送闭环。
+
+CI 位于 `.github/workflows/ci.yml`，覆盖检查、格式、构建和测试。
+
+## 当前范围
+
+当前版本聚焦服务端发送协议层，不包含：
+
+- 浏览器端 Service Worker 订阅代码和 PushManager；
+- Push Service、FCM/APNs 直连；
+- 通知模板、订阅存储、定时任务和持久化重试队列；
+- JS Fetch 适配器和 wasm-gc 宿主网络适配；
+- 旧式 `aesgcm` 编码。
+
+## 参考与许可证
+
+- 协议：RFC 8030、RFC 8291、RFC 8292、RFC 8188；
+- 互操作行为参考：[web-push-libs/web-push](https://github.com/web-push-libs/web-push)（MIT）；
+- 参考范围仅限公开行为、协议语义和互操作测试，不引入其源码；
+- 本项目使用 [MIT License](LICENSE)。
