@@ -1,0 +1,5 @@
+import {
+  "sb-8152/moon_webpush" @webpush,
+}
+
+pkgtype(kind: "executable")

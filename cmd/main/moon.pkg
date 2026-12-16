@@ -1,0 +1,7 @@
+import {
+  "moonbitlang/core/env",
+  "sb-8152/moon_webpush" @webpush,
+  "sb-8152/moon_webpush/transport_native",
+}
+
+pkgtype(kind: "executable")
