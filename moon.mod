@@ -2,7 +2,7 @@
 // https://docs.moonbitlang.com/en/latest/toolchain/moon/module.html
 name = "sb-8152/moon_webpush"
 
-version = "0.2.0"
+version = "0.3.0"
 
 readme = "README.md"
 
