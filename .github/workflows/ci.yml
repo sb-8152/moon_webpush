@@ -1,0 +1,37 @@
+name: ci
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MoonBit toolchain
+        uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+
+      - name: Toolchain version
+        run: moon version --all
+
+      - name: Update registry
+        run: moon update
+
+      - name: Check
+        run: moon check --target wasm
+
+      - name: Format check
+        run: |
+          moon fmt
+          git diff --exit-code
+
+      - name: Build
+        run: moon build --target wasm
+
+      - name: Test
+        run: moon test --target wasm
