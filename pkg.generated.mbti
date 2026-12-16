@@ -166,6 +166,14 @@ pub(all) struct VapidConfig {
 }
 pub fn VapidConfig::new(Bytes, String) -> Self
 
+pub struct VapidKeyPair {
+  private_key : Bytes
+  public_key : Bytes
+}
+pub fn VapidKeyPair::config(Self, String) -> VapidConfig
+pub fn VapidKeyPair::generate() -> Result[Self, WebPushError]
+pub fn VapidKeyPair::public_key_b64url(Self) -> String
+
 pub struct VapidTokenCache {
   entries : Map[String, CachedVapidAuthorization]
 }
