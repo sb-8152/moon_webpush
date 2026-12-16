@@ -50,3 +50,6 @@ jobs:
 
       - name: Test JS
         run: moon test --target js
+
+      - name: Bench wasm
+        run: moon bench --target wasm
