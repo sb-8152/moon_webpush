@@ -27,14 +27,39 @@ fn urgency_header_value(urgency : Urgency) -> String {
 }
 
 ///|
-pub fn build_request(
+fn validate_allowed_host(
+  endpoint : String,
+  allowed_hosts : Array[String]?,
+) -> Result[Unit, WebPushError] {
+  match allowed_hosts {
+    None => Ok(())
+    Some(hosts) => {
+      let host = match endpoint_host(endpoint) {
+        Ok(host) => host
+        Err(error) => return Err(error)
+      }
+      if hosts.contains(host) {
+        Ok(())
+      } else {
+        Err(InvalidRequest("endpoint host is not in allowed_hosts"))
+      }
+    }
+  }
+}
+
+///|
+fn build_request_with_authorization(
   subscription : PushSubscription,
   payload : Bytes?,
-  vapid : VapidConfig,
   options : SendOptions,
+  authorization : String,
 ) -> Result[HttpRequest, WebPushError] {
   if options.ttl < 0 {
     return Err(InvalidRequest("TTL must not be negative"))
+  }
+  match validate_allowed_host(subscription.endpoint, options.allowed_hosts) {
+    Ok(_) => ()
+    Err(error) => return Err(error)
   }
   let topic = match options.topic {
     Some(topic) => {
@@ -46,11 +71,6 @@ pub fn build_request(
       Some(topic)
     }
     None => None
-  }
-  let authorization = match
-    build_vapid_authorization(vapid, subscription.endpoint) {
-    Ok(value) => value
-    Err(error) => return Err(error)
   }
   let headers : Map[String, String] = Map([])
   headers.set("Authorization", authorization)
@@ -78,4 +98,58 @@ pub fn build_request(
     }
   }
   Ok({ verb: "POST", url: subscription.endpoint, headers, body, })
+}
+
+///|
+pub fn build_request(
+  subscription : PushSubscription,
+  payload : Bytes?,
+  vapid : VapidConfig,
+  options : SendOptions,
+) -> Result[HttpRequest, WebPushError] {
+  let authorization = match
+    build_vapid_authorization(vapid, subscription.endpoint) {
+    Ok(value) => value
+    Err(error) => return Err(error)
+  }
+  build_request_with_authorization(
+    subscription, payload, options, authorization,
+  )
+}
+
+///|
+pub fn build_request_cached_at(
+  cache : VapidTokenCache,
+  subscription : PushSubscription,
+  payload : Bytes?,
+  vapid : VapidConfig,
+  options : SendOptions,
+  now_ms : UInt64,
+) -> Result[HttpRequest, WebPushError] {
+  let authorization = match
+    cache.authorization(vapid, subscription.endpoint, now_ms) {
+    Ok(value) => value
+    Err(error) => return Err(error)
+  }
+  build_request_with_authorization(
+    subscription, payload, options, authorization,
+  )
+}
+
+///|
+pub fn build_request_cached(
+  cache : VapidTokenCache,
+  subscription : PushSubscription,
+  payload : Bytes?,
+  vapid : VapidConfig,
+  options : SendOptions,
+) -> Result[HttpRequest, WebPushError] {
+  build_request_cached_at(
+    cache,
+    subscription,
+    payload,
+    vapid,
+    options,
+    @env.now(),
+  )
 }

@@ -57,7 +57,12 @@ test "build a data-less Web Push request" {
 
 ///|
 test "build an encrypted Web Push request with topic" {
-  let options = { ttl: 60, urgency: High, topic: Some("update-1"), }
+  let options = {
+    ttl: 60,
+    urgency: High,
+    topic: Some("update-1"),
+    allowed_hosts: None,
+  }
   let request = match
     build_request(
       request_test_subscription(),
@@ -80,12 +85,35 @@ test "build an encrypted Web Push request with topic" {
 }
 
 ///|
+test "allowed_hosts rejects a non-allowlisted endpoint" {
+  assert_true(
+    build_request(request_test_subscription(), None, request_test_vapid(), {
+      ttl: 60,
+      urgency: Normal,
+      topic: None,
+      allowed_hosts: Some(["other.example.net"]),
+    })
+    is Err(_),
+  )
+  assert_true(
+    build_request(request_test_subscription(), None, request_test_vapid(), {
+      ttl: 60,
+      urgency: Normal,
+      topic: None,
+      allowed_hosts: Some(["push.example.net"]),
+    })
+    is Ok(_),
+  )
+}
+
+///|
 test "reject invalid delivery options" {
   assert_true(
     build_request(request_test_subscription(), None, request_test_vapid(), {
       ttl: -1,
       urgency: Normal,
       topic: None,
+      allowed_hosts: None,
     })
     is Err(_),
   )
@@ -94,6 +122,7 @@ test "reject invalid delivery options" {
       ttl: 60,
       urgency: Normal,
       topic: Some("bad topic"),
+      allowed_hosts: None,
     })
     is Err(_),
   )
@@ -102,6 +131,7 @@ test "reject invalid delivery options" {
       ttl: 60,
       urgency: Normal,
       topic: Some("123456789012345678901234567890123"),
+      allowed_hosts: None,
     })
     is Err(_),
   )

@@ -15,6 +15,10 @@ pub fn base64url_encode(BytesView) -> String
 
 pub fn build_request(PushSubscription, Bytes?, VapidConfig, SendOptions) -> Result[HttpRequest, WebPushError]
 
+pub fn build_request_cached(VapidTokenCache, PushSubscription, Bytes?, VapidConfig, SendOptions) -> Result[HttpRequest, WebPushError]
+
+pub fn build_request_cached_at(VapidTokenCache, PushSubscription, Bytes?, VapidConfig, SendOptions, UInt64) -> Result[HttpRequest, WebPushError]
+
 pub fn build_vapid_authorization(VapidConfig, String) -> Result[String, WebPushError]
 
 pub fn build_vapid_authorization_at(VapidConfig, String, UInt64) -> Result[String, WebPushError]
@@ -24,6 +28,8 @@ pub fn classify_response(HttpResponse) -> DeliveryResult
 pub fn encrypt_aes128gcm(BytesView, BytesView, BytesView) -> Result[Bytes, WebPushError]
 
 pub fn encrypted_record_overhead() -> Int32
+
+pub fn endpoint_host(String) -> Result[String, WebPushError]
 
 pub fn endpoint_origin(String) -> Result[String, WebPushError]
 
@@ -37,11 +43,17 @@ pub fn parse_subscription_json(@json.Json) -> Result[PushSubscription, WebPushEr
 
 pub async fn send(&Transport, PushSubscription, Bytes?, VapidConfig, SendOptions) -> Result[DeliveryResult, WebPushError]
 
+pub async fn send_cached(&Transport, VapidTokenCache, PushSubscription, Bytes?, VapidConfig, SendOptions) -> Result[DeliveryResult, WebPushError]
+
+pub async fn send_with_retry(&Transport, PushSubscription, Bytes?, VapidConfig, SendOptions, RetryPolicy) -> Result[DeliveryResult, WebPushError]
+
 pub fn utf8_bytes(String) -> Bytes
 
 // Errors
 
 // Types and methods
+type CachedVapidAuthorization
+
 #derive(Eq, @debug.Debug)
 pub(all) struct DeliveryResult {
   status : Int32
@@ -102,11 +114,20 @@ pub(all) struct RetryHint {
   seconds : Int32?
 }
 
+pub struct RetryPolicy {
+  max_attempts : Int32
+  base_delay_ms : UInt64
+  max_delay_ms : UInt64
+  respect_retry_after : Bool
+}
+pub fn RetryPolicy::new() -> Self
+
 #derive(Eq, @debug.Debug)
 pub(all) struct SendOptions {
   ttl : Int32
   urgency : Urgency
   topic : String?
+  allowed_hosts : Array[String]?
 }
 pub fn SendOptions::new() -> Self
 
@@ -137,6 +158,14 @@ pub(all) struct VapidConfig {
   subject : String
 }
 pub fn VapidConfig::new(Bytes, String) -> Self
+
+pub struct VapidTokenCache {
+  entries : Map[String, CachedVapidAuthorization]
+}
+pub fn VapidTokenCache::authorization(Self, VapidConfig, String, UInt64) -> Result[String, WebPushError]
+pub fn VapidTokenCache::authorization_now(Self, VapidConfig, String) -> Result[String, WebPushError]
+pub fn VapidTokenCache::clear(Self) -> Unit
+pub fn VapidTokenCache::new() -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) enum WebPushError {

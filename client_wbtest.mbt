@@ -92,3 +92,41 @@ async test "transport errors are returned as WebPushError" {
   )
   assert_true(result is Err(TransportError(_)))
 }
+
+///|
+async test "send_cached reuses the VAPID authorization" {
+  let cache = VapidTokenCache::new()
+  let mock = MockTransport::new([
+    Ok({ status: 201, headers: Map([]), body: b"created", }),
+    Ok({ status: 202, headers: Map([]), body: b"accepted", }),
+  ])
+  let transport : &Transport = mock
+  let first = send_cached(
+    transport,
+    cache,
+    client_test_subscription(),
+    None,
+    client_test_vapid(),
+    SendOptions::new(),
+  )
+  let second = send_cached(
+    transport,
+    cache,
+    client_test_subscription(),
+    None,
+    client_test_vapid(),
+    SendOptions::new(),
+  )
+  match first {
+    Ok(delivery) => assert_eq(delivery.outcome, Success)
+    Err(_) => fail("first cached send failed")
+  }
+  match second {
+    Ok(delivery) => assert_eq(delivery.outcome, Success)
+    Err(_) => fail("second cached send failed")
+  }
+  assert_eq(
+    mock.requests[0].headers.get("Authorization"),
+    mock.requests[1].headers.get("Authorization"),
+  )
+}

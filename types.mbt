@@ -13,11 +13,12 @@ pub(all) struct SendOptions {
   ttl : Int32
   urgency : Urgency
   topic : String?
+  allowed_hosts : Array[String]?
 }
 
 ///|
 pub fn SendOptions::new() -> SendOptions {
-  { ttl: 86400, urgency: Normal, topic: None, }
+  { ttl: 86400, urgency: Normal, topic: None, allowed_hosts: None, }
 }
 
 ///|

@@ -18,17 +18,35 @@ pub fn utf8_bytes(text : String) -> Bytes {
 }
 
 ///|
-pub fn endpoint_origin(endpoint : String) -> Result[String, WebPushError] {
+fn endpoint_authority(endpoint : String) -> Result[String, WebPushError] {
   if !endpoint.has_prefix("https://") {
     return Err(InvalidSubscription("subscription endpoint must be https://"))
   }
   let rest = endpoint[8:]
-  let authority = match rest.find("/") {
-    Some(index) => rest[:index].to_owned()
-    None => rest.to_owned()
+  let mut end = rest.length()
+  for delimiter in ["/", "?", "#"] {
+    match rest.find(delimiter) {
+      Some(index) => if index < end { end = index }
+      None => ()
+    }
   }
+  let authority = rest[:end].to_owned()
   if authority.length() == 0 {
     return Err(InvalidSubscription("subscription endpoint has no host"))
+  }
+  if authority.contains("@") {
+    return Err(
+      InvalidSubscription("subscription endpoint must not include userinfo"),
+    )
+  }
+  Ok(authority)
+}
+
+///|
+pub fn endpoint_origin(endpoint : String) -> Result[String, WebPushError] {
+  let authority = match endpoint_authority(endpoint) {
+    Ok(authority) => authority
+    Err(error) => return Err(error)
   }
   let authority = if authority.has_suffix(":443") {
     authority[:authority.length() - 4].to_owned()
@@ -36,6 +54,25 @@ pub fn endpoint_origin(endpoint : String) -> Result[String, WebPushError] {
     authority
   }
   Ok("https://" + authority)
+}
+
+///|
+pub fn endpoint_host(endpoint : String) -> Result[String, WebPushError] {
+  let authority = match endpoint_authority(endpoint) {
+    Ok(authority) => authority
+    Err(error) => return Err(error)
+  }
+  if authority.has_prefix("[") {
+    match authority.find("]") {
+      Some(index) => Ok(authority[:index + 1].to_owned())
+      None => Err(InvalidSubscription("invalid IPv6 endpoint host"))
+    }
+  } else {
+    match authority.find(":") {
+      Some(index) => Ok(authority[:index].to_owned())
+      None => Ok(authority)
+    }
+  }
 }
 
 ///|
