@@ -25,14 +25,28 @@ fn retry_delay_ms(
   result : DeliveryResult,
   attempt : Int32,
   policy : RetryPolicy,
+  now_ms : UInt64,
 ) -> UInt64 {
   if policy.respect_retry_after {
     match result.retry_after {
-      Some(hint) =>
+      Some(hint) => {
         match hint.seconds {
           Some(seconds) => return seconds.to_uint64() * 1000UL
           None => ()
         }
+        match parse_http_date_seconds(hint.raw) {
+          Some(seconds) => {
+            let now_seconds = now_ms / 1000UL
+            let target = seconds.reinterpret_as_uint64()
+            if target > now_seconds {
+              return (target - now_seconds) * 1000UL
+            } else {
+              return 0UL
+            }
+          }
+          None => ()
+        }
+      }
       None => ()
     }
   }
@@ -82,7 +96,7 @@ async fn send_with_retry_impl(
         if !delivery.retryable || attempt == max_attempts {
           break
         }
-        let delay = retry_delay_ms(delivery, attempt, policy)
+        let delay = retry_delay_ms(delivery, attempt, policy, @env.now())
         let elapsed = @env.now() - started
         if elapsed + delay >= ttl_ms {
           break

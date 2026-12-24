@@ -36,21 +36,43 @@ test "retry delay respects Retry-After and caps exponential backoff" {
   headers.set("Retry-After", "2")
   let limited = classify_response({ status: 429, headers, body: b"", })
   let policy = RetryPolicy::new()
-  assert_eq(retry_delay_ms(limited, 1, policy), 2000UL)
+  assert_eq(retry_delay_ms(limited, 1, policy, 1700000000000UL), 2000UL)
   let transient = classify_response({
     status: 503,
     headers: Map([]),
     body: b"",
   })
-  assert_eq(retry_delay_ms(transient, 1, policy), 500UL)
-  assert_eq(retry_delay_ms(transient, 2, policy), 1000UL)
+  assert_eq(retry_delay_ms(transient, 1, policy, 1700000000000UL), 500UL)
+  assert_eq(retry_delay_ms(transient, 2, policy, 1700000000000UL), 1000UL)
   let capped_policy = {
     max_attempts: 3,
     base_delay_ms: 500UL,
     max_delay_ms: 600UL,
     respect_retry_after: true,
   }
-  assert_eq(retry_delay_ms(transient, 2, capped_policy), 600UL)
+  assert_eq(retry_delay_ms(transient, 2, capped_policy, 1700000000000UL), 600UL)
+}
+
+///|
+test "retry delay parses HTTP-date Retry-After values" {
+  let policy = RetryPolicy::new()
+  let before = 784111772000UL
+  for
+    value in [
+      "Sun, 06 Nov 1994 08:49:37 GMT", "Sunday, 06-Nov-94 08:49:37 GMT", "Sun Nov  6 08:49:37 1994",
+    ] {
+    let headers : Map[String, String] = Map([])
+    headers.set("Retry-After", value)
+    let result = classify_response({ status: 429, headers, body: b"", })
+    assert_eq(retry_delay_ms(result, 1, policy, before), 5000UL)
+  }
+  let headers : Map[String, String] = Map([])
+  headers.set("Retry-After", "Sun, 06 Nov 1994 08:49:37 GMT")
+  let past = classify_response({ status: 429, headers, body: b"", })
+  assert_eq(retry_delay_ms(past, 1, policy, 784111778000UL), 0UL)
+  headers.set("Retry-After", "not a date")
+  let invalid = classify_response({ status: 429, headers, body: b"", })
+  assert_eq(retry_delay_ms(invalid, 1, policy, before), 500UL)
 }
 
 ///|
