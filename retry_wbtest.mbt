@@ -31,11 +31,22 @@ fn retry_test_vapid() -> VapidConfig {
 }
 
 ///|
+fn retry_test_policy() -> RetryPolicy {
+  {
+    max_attempts: 3,
+    base_delay_ms: 500UL,
+    max_delay_ms: 30000UL,
+    respect_retry_after: true,
+    jitter_ms: 0UL,
+  }
+}
+
+///|
 test "retry delay respects Retry-After and caps exponential backoff" {
   let headers : Map[String, String] = Map([])
   headers.set("Retry-After", "2")
   let limited = classify_response({ status: 429, headers, body: b"", })
-  let policy = RetryPolicy::new()
+  let policy = retry_test_policy()
   assert_eq(retry_delay_ms(limited, 1, policy, 1700000000000UL), 2000UL)
   let transient = classify_response({
     status: 503,
@@ -49,13 +60,35 @@ test "retry delay respects Retry-After and caps exponential backoff" {
     base_delay_ms: 500UL,
     max_delay_ms: 600UL,
     respect_retry_after: true,
+    jitter_ms: 0UL,
   }
   assert_eq(retry_delay_ms(transient, 2, capped_policy, 1700000000000UL), 600UL)
 }
 
 ///|
+test "retry delay applies bounded jitter to exponential backoff" {
+  let transient = classify_response({
+    status: 503,
+    headers: Map([]),
+    body: b"",
+  })
+  let policy = {
+    max_attempts: 3,
+    base_delay_ms: 500UL,
+    max_delay_ms: 30000UL,
+    respect_retry_after: true,
+    jitter_ms: 100UL,
+  }
+  for _ in 0..<20 {
+    let delay = retry_delay_ms(transient, 1, policy, 1700000000000UL)
+    assert_true(delay >= 500UL)
+    assert_true(delay <= 600UL)
+  }
+}
+
+///|
 test "retry delay parses HTTP-date Retry-After values" {
-  let policy = RetryPolicy::new()
+  let policy = retry_test_policy()
   let before = 784111772000UL
   for
     value in [
@@ -87,6 +120,7 @@ async test "send_with_retry retries transient responses" {
     base_delay_ms: 0UL,
     max_delay_ms: 0UL,
     respect_retry_after: true,
+    jitter_ms: 0UL,
   }
   let result = send_with_retry(
     transport,
@@ -117,6 +151,7 @@ async test "retry respects TTL zero" {
     base_delay_ms: 0UL,
     max_delay_ms: 0UL,
     respect_retry_after: true,
+    jitter_ms: 0UL,
   }
   let options = { ttl: 0, urgency: Normal, topic: None, allowed_hosts: None, }
   let result = send_with_retry(
@@ -150,6 +185,7 @@ async test "retry stops after max attempts and does not retry 400" {
     base_delay_ms: 0UL,
     max_delay_ms: 0UL,
     respect_retry_after: true,
+    jitter_ms: 0UL,
   }
   let result = send_with_retry(
     transport,
@@ -202,6 +238,7 @@ async test "retry handles a 429 with zero Retry-After" {
     base_delay_ms: 0UL,
     max_delay_ms: 0UL,
     respect_retry_after: true,
+    jitter_ms: 0UL,
   }
   let result = send_with_retry(
     transport,
@@ -233,6 +270,7 @@ async test "cached retry reuses VAPID authorization" {
     base_delay_ms: 0UL,
     max_delay_ms: 0UL,
     respect_retry_after: true,
+    jitter_ms: 0UL,
   }
   let result = send_cached_with_retry(
     transport,

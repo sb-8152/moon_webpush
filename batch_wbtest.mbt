@@ -87,6 +87,7 @@ async test "batch combines VAPID cache and retry policy" {
       base_delay_ms: 0UL,
       max_delay_ms: 0UL,
       respect_retry_after: true,
+      jitter_ms: 0UL,
     }),
     max_concurrency: 1,
   }

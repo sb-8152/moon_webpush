@@ -8,6 +8,7 @@ pub struct RetryPolicy {
   base_delay_ms : UInt64
   max_delay_ms : UInt64
   respect_retry_after : Bool
+  jitter_ms : UInt64
 }
 
 ///|
@@ -17,6 +18,7 @@ pub fn RetryPolicy::new() -> RetryPolicy {
     base_delay_ms: 500UL,
     max_delay_ms: 30000UL,
     respect_retry_after: true,
+    jitter_ms: 100UL,
   }
 }
 
@@ -58,10 +60,15 @@ fn retry_delay_ms(
     }
     delay = delay * 2UL
   }
-  if delay > policy.max_delay_ms {
+  let delay = if delay > policy.max_delay_ms {
     policy.max_delay_ms
   } else {
     delay
+  }
+  if policy.jitter_ms == 0UL {
+    delay
+  } else {
+    delay + @random.uint64(limit=policy.jitter_ms + 1UL)
   }
 }
 
