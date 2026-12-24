@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.1.0
+
+- Add PushSubscription serialization and expiration checks.
+- Add batch sending with per-item results, summary counts, tenant credentials, and bounded concurrency.
+- Add cached retry helper combining VAPID token caching and retry.
+- Parse HTTP-date Retry-After forms and add jitter to exponential backoff.
+- Add VAPID cache size inspection, per-key invalidation, and expired-entry pruning.
+- Return meaningful CLI exit codes for delivery outcomes.
+- Add native HTTP transport integration test against a local server.
+
 ## v1.0.0
 
 - Add VAPID key-pair generation and configuration helper.

@@ -7,9 +7,9 @@
 
 ## 项目简介
 
-moon_webpush 是 MoonBit 的 Web Push 发送库，当前 v1.0 实现服务端发送闭环：
+moon_webpush 是 MoonBit 的 Web Push 发送库，当前 v1.1 实现服务端发送闭环：
 
-- PushSubscription JSON 解析与字段校验；
+- PushSubscription JSON 解析、序列化与过期检查；
 - VAPID P-256 密钥、ES256 JWT 与 `Authorization` 头；
 - RFC 8291 / RFC 8188 `aes128gcm` 载荷加密；
 - 请求头构造（Authorization、TTL、Urgency、Topic、Content-Encoding）；
@@ -17,14 +17,17 @@ moon_webpush 是 MoonBit 的 Web Push 发送库，当前 v1.0 实现服务端发
 - `Transport` 抽象、内存 Mock 和 native HTTP 适配器；
 - 多租户 VAPID token 缓存（按 origin、密钥标识、subject 隔离）；
 - 可选重试策略（408/429/5xx，受 TTL 和 Retry-After 约束）；
+- HTTP-date 形式的 Retry-After 与指数退避抖动；
+- 批量发送 API（并发限制、逐项结果、租户隔离）；
+- VAPID 缓存失效与过期清理；
 - endpoint 主机白名单校验；
 - 服务端 JS Fetch 适配器；
 - wasm-gc / 宿主注入的 `CallbackTransport`；
 - 超时包装器 `TimeoutTransport`；
 - VAPID 密钥对生成与轮换辅助；
 - 可选 legacy `aesgcm` 兼容模块（独立 package）；
-- 基准测试；
-- 可运行示例、CLI 和自动化测试。
+- CLI 结果退出码、基准测试；
+- 可运行示例和自动化测试。
 
 库内不保存订阅、私钥或重试队列；网络 I/O 通过 `Transport` 注入。VAPID token 缓存使用调用方创建的 `VapidTokenCache`。
 
@@ -104,9 +107,20 @@ moon run --target wasm cmd/main
 
 去掉 `WEBPUSH_MOCK` 后会使用 native HTTP 适配器发送到真实订阅 endpoint。`examples/subscription.json` 是测试用占位订阅，不能用于真实投递。
 
+CLI 退出码：
+
+| 退出码 | 含义 |
+|---|---|
+| `0` | 投递成功 |
+| `1` | 配置、解析或传输错误 |
+| `2` | 订阅已失效（HTTP 410） |
+| `3` | 可重试结果，如超时、429、5xx |
+| `4` | 其他非成功投递结果 |
+
 ## 库 API 概览
 
-- `parse_subscription(text)`：解析并校验 PushSubscription JSON；
+- `parse_subscription(text)` / `serialize_subscription(subscription)`：解析、校验和序列化 PushSubscription JSON；
+- `PushSubscription::is_expired_at(now_ms)`：检查订阅是否过期；
 - `VapidConfig::new(private_key, subject)`：构造 VAPID 配置；
 - `SendOptions::new()`：默认 TTL、Urgency、Topic 和 `allowed_hosts`；
 - `build_request(...)`：构造 HTTP 请求，可单独测试；
@@ -114,8 +128,11 @@ moon run --target wasm cmd/main
 - `send(transport, subscription, payload, vapid, options)`：异步发送入口；
 - `send_cached(...)`：带 VAPID token 缓存的异步发送；
 - `send_with_retry(..., RetryPolicy::new())`：可选重试发送；
-- `VapidTokenCache`：按 origin、密钥指纹、subject 隔离的内存 token 缓存；
-- `RetryPolicy`：最大尝试次数、退避延迟和 Retry-After 策略；
+- `send_cached_with_retry(...)`：同时使用缓存与重试；
+- `send_batch(transport, items, BatchSendOptions)`：批量发送，返回逐项结果和汇总；
+- `BatchItem` / `BatchSendOptions` / `BatchResult`：批量发送的数据结构和统计；
+- `VapidTokenCache`：按 origin、密钥指纹、subject 隔离的内存 token 缓存，支持 `invalidate` 和 `prune_expired`；
+- `RetryPolicy`：最大尝试次数、退避延迟、抖动和 Retry-After 策略；
 - `classify_response(response)`：HTTP 响应分类；
 - `MockTransport`：确定性测试传输；
 - `transport_native::NativeHttpTransport`：native HTTP 适配器；
@@ -135,17 +152,19 @@ moon test --target wasm
 
 当前测试覆盖：
 
-- PushSubscription 合法/非法输入；
+- PushSubscription 合法/非法输入、序列化往返和过期检查；
 - VAPID JWT 生成、签名校验和 claims；
 - RFC 8291 Appendix A 官方测试向量；
 - 加密空载荷与零字节明文的差异；
 - 请求头和发送选项校验；
 - 响应状态码、Retry-After 和订阅失效标记；
 - MockTransport 的异步发送闭环；
-- VAPID token 缓存的跨路径复用、租户隔离、subject 隔离和过期刷新；
-- 可选重试：临时错误重试、最大尝试次数、TTL 限制、Retry-After；
+- VAPID token 缓存的跨路径复用、租户隔离、subject 隔离、过期刷新、失效和清理；
+- 可选重试：临时错误重试、最大尝试次数、TTL 限制、Retry-After（秒数和 HTTP-date）和抖动；
+- 批量发送：逐项结果、汇总计数、租户隔离和并发上限；
 - endpoint 主机白名单；
 - JS Fetch 方法映射、宿主回调 Transport、超时 Transport；
+- 本地 HTTP server 上的 native transport 集成；
 - VAPID 密钥对生成与签名配置；
 - legacy `aesgcm` draft-04 测试向量。
 
@@ -185,7 +204,7 @@ let result = @webpush.send_with_retry(
 )
 ```
 
-重试只针对 408、429 和 5xx；等待时间受 `TTL` 约束，并优先尊重 `Retry-After`。库不提供持久化重试队列或定时调度。
+重试只针对 408、429 和 5xx；等待时间受 `TTL` 约束，并优先尊重 `Retry-After`（支持秒数和 HTTP-date）。库不提供持久化重试队列或定时调度。
 
 ### endpoint 主机白名单
 
@@ -267,6 +286,47 @@ moon bench --target wasm
 ```
 
 基准覆盖 VAPID/请求构造、加密请求构造和响应分类。
+
+## v1.1 批量发送与运行质量
+
+### 订阅序列化与过期检查
+
+```moonbit
+let json = @webpush.serialize_subscription(subscription)
+let expired = subscription.is_expired_at(now_ms)
+```
+
+`serialize_subscription` 与 `parse_subscription` 可往返；`is_expired_at` 在订阅带有 `expirationTime` 且早于或等于给定时间时返回 `true`，没有过期时间则返回 `false`。
+
+### 批量发送
+
+```moonbit
+let cache = @webpush.VapidTokenCache::new()
+let items = [
+  {
+    subscription,
+    vapid,
+    payload: Some(payload),
+    options: @webpush.SendOptions::new(),
+  },
+]
+let settings = {
+  vapid_cache: Some(cache),
+  retry_policy: Some(@webpush.RetryPolicy::new()),
+  max_concurrency: 4,
+}
+let result = @webpush.send_batch(transport, items, settings)
+let successes = result.success_count()
+```
+
+每个 `BatchItem` 可以带不同的 VAPID 配置；`max_concurrency` 控制同时进行的投递数；单个订阅失败不会中断其他订阅，逐项结果保存在 `BatchResult.results`，并提供成功数、失败数、可重试数和失效订阅数统计。
+
+### 重试与缓存健壮性
+
+- `Retry-After` 同时支持秒数和 HTTP-date（IMF-fixdate、RFC 850、asctime）；
+- 指数退避支持可配置的 `jitter_ms`，避免大量客户端同时重试；
+- `VapidTokenCache` 提供 `invalidate(config, endpoint)` 和 `prune_expired(now_ms)`；
+- 缓存是进程内、调用方持有的结构，跨线程共享时仍需调用方同步。
 
 ## 当前范围
 
