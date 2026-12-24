@@ -47,6 +47,10 @@ pub async fn send_cached(&Transport, VapidTokenCache, PushSubscription, Bytes?, 
 
 pub async fn send_with_retry(&Transport, PushSubscription, Bytes?, VapidConfig, SendOptions, RetryPolicy) -> Result[DeliveryResult, WebPushError]
 
+pub fn serialize_subscription(PushSubscription) -> String
+
+pub fn subscription_to_json(PushSubscription) -> @json.Json
+
 pub fn utf8_bytes(String) -> Bytes
 
 // Errors
@@ -93,6 +97,8 @@ pub(all) struct PushSubscription {
   p256dh : Bytes
   auth : Bytes
 }
+pub fn PushSubscription::is_expired(Self) -> Bool
+pub fn PushSubscription::is_expired_at(Self, Int64) -> Bool
 
 #derive(Eq, @debug.Debug)
 pub(all) enum ResponseOutcome {
