@@ -2,3 +2,12 @@ import {
   "sb-8152/moon_webpush" @webpush,
   "moonbitlang/core/async/http",
 }
+
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/socket",
+} for "wbtest"
+
+// The async and socket packages are required by the whitebox test driver.
+
+warnings = "-29"
