@@ -157,6 +157,7 @@ pub struct RetryPolicy {
   base_delay_ms : UInt64
   max_delay_ms : UInt64
   respect_retry_after : Bool
+  jitter_ms : UInt64
 }
 pub fn RetryPolicy::new() -> Self
 
