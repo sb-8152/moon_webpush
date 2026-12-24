@@ -73,3 +73,46 @@ pub fn parse_subscription_json(
   }
   Ok({ endpoint, expiration_time, p256dh, auth, })
 }
+
+///|
+pub fn subscription_to_json(subscription : PushSubscription) -> @json.Json {
+  let keys = Map([
+    ("p256dh", @json.Json::string(base64url_encode(subscription.p256dh[:]))),
+    ("auth", @json.Json::string(base64url_encode(subscription.auth[:]))),
+  ])
+  let expiration_time = match subscription.expiration_time {
+    Some(ms) => @json.Json::number(ms.to_double())
+    None => @json.Json::null()
+  }
+  @json.Json::object(
+    Map([
+      ("endpoint", @json.Json::string(subscription.endpoint)),
+      ("expirationTime", expiration_time),
+      ("keys", @json.Json::object(keys)),
+    ]),
+  )
+}
+
+///|
+pub fn serialize_subscription(subscription : PushSubscription) -> String {
+  subscription_to_json(subscription).stringify()
+}
+
+///|
+/// Returns true when the subscription has an expiration time at or before
+/// `now_ms`. A missing expiration time means the subscription does not expire
+/// on its own.
+pub fn PushSubscription::is_expired_at(
+  self : PushSubscription,
+  now_ms : Int64,
+) -> Bool {
+  match self.expiration_time {
+    Some(expiration) => now_ms >= expiration
+    None => false
+  }
+}
+
+///|
+pub fn PushSubscription::is_expired(self : PushSubscription) -> Bool {
+  self.is_expired_at(@env.now().reinterpret_as_int64())
+}
