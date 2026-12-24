@@ -121,3 +121,35 @@ test "clear removes cached authorizations" {
   }
   assert_true(first != second)
 }
+
+///|
+test "cache supports invalidation, size inspection, and expiry pruning" {
+  let cache = VapidTokenCache::new()
+  let t0 = 1700000000000UL
+  let endpoint = "https://push.example.net/push/a"
+  let first = match cache.authorization(cache_test_config_a(), endpoint, t0) {
+    Ok(value) => value
+    Err(_) => fail("initial authorization failed")
+  }
+  assert_eq(cache.len(), 1)
+  let _ = match
+    cache.authorization(cache_test_config_b(), endpoint, t0 + 1000UL) {
+    Ok(value) => value
+    Err(_) => fail("second tenant failed")
+  }
+  assert_eq(cache.len(), 2)
+  assert_eq(cache.prune_expired(t0 + 1UL), 0)
+  match cache.invalidate(cache_test_config_a(), endpoint) {
+    Ok(_) => ()
+    Err(_) => fail("cache invalidation failed")
+  }
+  assert_eq(cache.len(), 1)
+  let after_invalidation = match
+    cache.authorization(cache_test_config_a(), endpoint, t0 + 2000UL) {
+    Ok(value) => value
+    Err(_) => fail("authorization after invalidation failed")
+  }
+  assert_true(first != after_invalidation)
+  assert_eq(cache.prune_expired(t0 + 7200000UL), 2)
+  assert_eq(cache.len(), 0)
+}

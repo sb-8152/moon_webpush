@@ -25,6 +25,45 @@ pub fn VapidTokenCache::clear(self : VapidTokenCache) -> Unit {
 }
 
 ///|
+pub fn VapidTokenCache::len(self : VapidTokenCache) -> Int32 {
+  self.entries.length()
+}
+
+///|
+pub fn VapidTokenCache::invalidate(
+  self : VapidTokenCache,
+  config : VapidConfig,
+  endpoint : String,
+) -> Result[Unit, WebPushError] {
+  let key = match vapid_cache_key(config, endpoint) {
+    Ok(key) => key
+    Err(error) => return Err(error)
+  }
+  self.entries.remove(key)
+  Ok(())
+}
+
+///|
+pub fn VapidTokenCache::prune_expired(
+  self : VapidTokenCache,
+  now_ms : UInt64,
+) -> Int32 {
+  let now_seconds = now_ms / 1000UL
+  let expired : Array[String] = []
+  for key, entry in self.entries {
+    if entry.expiration <= now_seconds {
+      expired.push(key)
+    }
+  }
+  let mut removed = 0
+  for key in expired {
+    self.entries.remove(key)
+    removed = removed + 1
+  }
+  removed
+}
+
+///|
 fn vapid_cache_key(
   config : VapidConfig,
   endpoint : String,
