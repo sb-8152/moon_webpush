@@ -45,6 +45,8 @@ pub async fn send(&Transport, PushSubscription, Bytes?, VapidConfig, SendOptions
 
 pub async fn send_cached(&Transport, VapidTokenCache, PushSubscription, Bytes?, VapidConfig, SendOptions) -> Result[DeliveryResult, WebPushError]
 
+pub async fn send_cached_with_retry(&Transport, VapidTokenCache, PushSubscription, Bytes?, VapidConfig, SendOptions, RetryPolicy) -> Result[DeliveryResult, WebPushError]
+
 pub async fn send_with_retry(&Transport, PushSubscription, Bytes?, VapidConfig, SendOptions, RetryPolicy) -> Result[DeliveryResult, WebPushError]
 
 pub fn serialize_subscription(PushSubscription) -> String

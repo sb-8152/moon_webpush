@@ -52,10 +52,9 @@ fn retry_delay_ms(
 }
 
 ///|
-/// Sends a request and retries transient responses according to the policy.
-/// Only 408, 429, and 5xx are retried. Retry waits never exceed the message TTL.
-pub async fn send_with_retry(
+async fn send_with_retry_impl(
   transport : &Transport,
+  cache : VapidTokenCache?,
   subscription : PushSubscription,
   payload : Bytes?,
   vapid : VapidConfig,
@@ -71,7 +70,11 @@ pub async fn send_with_retry(
   let ttl_ms = options.ttl.to_uint64() * 1000UL
   let mut last : DeliveryResult? = None
   for attempt = 1; attempt <= max_attempts; attempt = attempt + 1 {
-    let result = send(transport, subscription, payload, vapid, options)
+    let result = match cache {
+      Some(cache) =>
+        send_cached(transport, cache, subscription, payload, vapid, options)
+      None => send(transport, subscription, payload, vapid, options)
+    }
     match result {
       Err(error) => return Err(error)
       Ok(delivery) => {
@@ -100,4 +103,48 @@ pub async fn send_with_retry(
       Err(TransportError(error))
     }
   }
+}
+
+///|
+/// Sends a request and retries transient responses according to the policy.
+/// Only 408, 429, and 5xx are retried. Retry waits never exceed the message TTL.
+pub async fn send_with_retry(
+  transport : &Transport,
+  subscription : PushSubscription,
+  payload : Bytes?,
+  vapid : VapidConfig,
+  options : SendOptions,
+  policy : RetryPolicy,
+) -> Result[DeliveryResult, WebPushError] {
+  send_with_retry_impl(
+    transport,
+    None,
+    subscription,
+    payload,
+    vapid,
+    options,
+    policy,
+  )
+}
+
+///|
+/// Variant of `send_with_retry` that reuses a caller-owned VAPID token cache.
+pub async fn send_cached_with_retry(
+  transport : &Transport,
+  cache : VapidTokenCache,
+  subscription : PushSubscription,
+  payload : Bytes?,
+  vapid : VapidConfig,
+  options : SendOptions,
+  policy : RetryPolicy,
+) -> Result[DeliveryResult, WebPushError] {
+  send_with_retry_impl(
+    transport,
+    Some(cache),
+    subscription,
+    payload,
+    vapid,
+    options,
+    policy,
+  )
 }

@@ -197,3 +197,37 @@ async test "retry handles a 429 with zero Retry-After" {
     Err(_) => fail("retry send failed")
   }
 }
+
+///|
+async test "cached retry reuses VAPID authorization" {
+  let cache = VapidTokenCache::new()
+  let mock = MockTransport::new([
+    Ok({ status: 503, headers: Map([]), body: b"try later", }),
+    Ok({ status: 201, headers: Map([]), body: b"accepted", }),
+  ])
+  let transport : &Transport = mock
+  let policy = {
+    max_attempts: 3,
+    base_delay_ms: 0UL,
+    max_delay_ms: 0UL,
+    respect_retry_after: true,
+  }
+  let result = send_cached_with_retry(
+    transport,
+    cache,
+    retry_test_subscription(),
+    None,
+    retry_test_vapid(),
+    SendOptions::new(),
+    policy,
+  )
+  match result {
+    Ok(delivery) => assert_eq(delivery.outcome, Success)
+    Err(_) => fail("cached retry send failed")
+  }
+  assert_eq(mock.requests.length(), 2)
+  assert_eq(
+    mock.requests[0].headers.get("Authorization"),
+    mock.requests[1].headers.get("Authorization"),
+  )
+}
