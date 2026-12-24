@@ -35,6 +35,18 @@ fn error_label(error : @webpush.WebPushError) -> String {
 }
 
 ///|
+fn outcome_exit_code(outcome : @webpush.ResponseOutcome) -> Int32 {
+  match outcome {
+    Success => 0
+    SubscriptionGone => 2
+    Timeout => 3
+    RateLimited => 3
+    ServerError => 3
+    _ => 4
+  }
+}
+
+///|
 fn usage() -> Unit {
   println(
     "Usage: set the following environment variables and run this command:",
@@ -119,6 +131,10 @@ async fn main {
       println("subscription=\{state_label(delivery.subscription_state)}")
       if delivery.retry_after is Some(hint) {
         println("retry-after=\{hint.raw}")
+      }
+      let exit_code = outcome_exit_code(delivery.outcome)
+      if exit_code != 0 {
+        @env.exit(exit_code)
       }
     }
     Err(error) => {
