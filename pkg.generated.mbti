@@ -43,6 +43,8 @@ pub fn parse_subscription_json(@json.Json) -> Result[PushSubscription, WebPushEr
 
 pub async fn send(&Transport, PushSubscription, Bytes?, VapidConfig, SendOptions) -> Result[DeliveryResult, WebPushError]
 
+pub async fn send_batch(&Transport, Array[BatchItem], BatchSendOptions) -> BatchResult
+
 pub async fn send_cached(&Transport, VapidTokenCache, PushSubscription, Bytes?, VapidConfig, SendOptions) -> Result[DeliveryResult, WebPushError]
 
 pub async fn send_cached_with_retry(&Transport, VapidTokenCache, PushSubscription, Bytes?, VapidConfig, SendOptions, RetryPolicy) -> Result[DeliveryResult, WebPushError]
@@ -58,6 +60,34 @@ pub fn utf8_bytes(String) -> Bytes
 // Errors
 
 // Types and methods
+pub(all) struct BatchItem {
+  subscription : PushSubscription
+  vapid : VapidConfig
+  payload : Bytes?
+  options : SendOptions
+}
+pub fn BatchItem::new(PushSubscription, VapidConfig) -> Self
+
+pub(all) struct BatchItemResult {
+  index : Int32
+  result : Result[DeliveryResult, WebPushError]
+}
+
+pub(all) struct BatchResult {
+  results : Array[BatchItemResult]
+}
+pub fn BatchResult::failure_count(Self) -> Int32
+pub fn BatchResult::retryable_count(Self) -> Int32
+pub fn BatchResult::subscription_gone_count(Self) -> Int32
+pub fn BatchResult::success_count(Self) -> Int32
+
+pub(all) struct BatchSendOptions {
+  vapid_cache : VapidTokenCache?
+  retry_policy : RetryPolicy?
+  max_concurrency : Int32
+}
+pub fn BatchSendOptions::new() -> Self
+
 type CachedVapidAuthorization
 
 #derive(Eq, @debug.Debug)
@@ -188,7 +218,10 @@ pub struct VapidTokenCache {
 pub fn VapidTokenCache::authorization(Self, VapidConfig, String, UInt64) -> Result[String, WebPushError]
 pub fn VapidTokenCache::authorization_now(Self, VapidConfig, String) -> Result[String, WebPushError]
 pub fn VapidTokenCache::clear(Self) -> Unit
+pub fn VapidTokenCache::invalidate(Self, VapidConfig, String) -> Result[Unit, WebPushError]
+pub fn VapidTokenCache::len(Self) -> Int32
 pub fn VapidTokenCache::new() -> Self
+pub fn VapidTokenCache::prune_expired(Self, UInt64) -> Int32
 
 #derive(Eq, @debug.Debug)
 pub(all) enum WebPushError {
