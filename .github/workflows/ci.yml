@@ -23,16 +23,16 @@ jobs:
         run: moon update
 
       - name: Check wasm
-        run: moon check --target wasm
+        run: moon check --target wasm --deny-warn
 
       - name: Check native
-        run: moon check --target native
+        run: moon check --target native --deny-warn
 
       - name: Check JS
-        run: moon check --target js
+        run: moon check --target js --deny-warn
 
       - name: Check wasm-gc host transport
-        run: moon check --target wasm-gc transport_host
+        run: moon check --target wasm-gc transport_host --deny-warn
 
       - name: Format check
         run: |
@@ -45,6 +45,9 @@ jobs:
       - name: Test wasm
         run: moon test --target wasm
 
+      - name: Test wasm release
+        run: moon test --target wasm --release
+
       - name: Test native
         run: moon test --target native
 
@@ -53,3 +56,4 @@ jobs:
 
       - name: Bench wasm
         run: moon bench --target wasm
+

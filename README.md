@@ -168,7 +168,7 @@ moon test --target wasm
 - VAPID 密钥对生成与签名配置；
 - legacy `aesgcm` draft-04 测试向量。
 
-CI 位于 `.github/workflows/ci.yml`，覆盖检查、格式、构建和测试。
+CI 位于 `.github/workflows/ci.yml`，使用 `--deny-warn` 检查，并覆盖 wasm、native、JS 测试、wasm release 测试和 benchmark。
 
 ## v0.2 可选能力
 
