@@ -71,7 +71,13 @@ retryable=false
 subscription=active
 ```
 
-示例源码在 `examples/mock_send/main.mbt`。它解析一个浏览器 PushSubscription、构造 VAPID 配置、加密 payload，并通过 `MockTransport` 返回 201。真实发送时将 `MockTransport` 换成 `NativeHttpTransport`：
+示例源码在 `examples/mock_send/main.mbt`。它解析一个浏览器 PushSubscription、构造 VAPID 配置、加密 payload，并通过 `MockTransport` 返回 201。批量发送示例：
+
+```bash
+moon run --target wasm examples/batch_send
+```
+
+真实发送时将 `MockTransport` 换成 `NativeHttpTransport`：
 
 ```moonbit
 let native = @transport_native.NativeHttpTransport::new()
@@ -322,6 +328,12 @@ let successes = result.success_count()
 ```
 
 每个 `BatchItem` 可以带不同的 VAPID 配置；`max_concurrency` 控制同时进行的投递数；单个订阅失败不会中断其他订阅，逐项结果保存在 `BatchResult.results`，并提供成功数、失败数、可重试数和失效订阅数统计。
+
+可运行示例：
+
+```bash
+moon run --target wasm examples/batch_send
+```
 
 ### 重试与缓存健壮性
 
