@@ -45,7 +45,7 @@ moon_webpush 是 MoonBit 的 Web Push 发送库，当前 v1.1 实现服务端发
 moon add sb-8152/moon_webpush
 ```
 
-> MoonBit 1.0 之前 mooncakes.io 只允许 0.x 版本；本仓库的 v1.1.0 功能里程碑在 mooncakes.io 上以 `0.11.0` 发布。
+> MoonBit 1.0 之前 mooncakes.io 只允许 0.x 版本；本仓库的 v1.1.0 功能里程碑在 mooncakes.io 上首次发布为 `0.11.0`，当前最新版本为 `0.11.1`。
 
 从源码使用：
 

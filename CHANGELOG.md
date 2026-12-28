@@ -1,8 +1,8 @@
 # Changelog
 
-> MoonBit 1.0 之前 mooncakes.io 仅接受 0.x 版本；仓库的 v1.1.0 功能里程碑以 mooncakes 版本 0.11.0 发布。
+> MoonBit 1.0 之前 mooncakes.io 仅接受 0.x 版本；仓库的 v1.1.0 功能里程碑首发为 mooncakes 版本 0.11.0，当前最新版本为 0.11.1。
 
-## Unreleased
+## v0.11.1
 
 - Add CLI dry-run mode that prints the generated request JSON without sending.
 - Add a runnable batch send example.
