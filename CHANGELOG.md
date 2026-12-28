@@ -2,6 +2,11 @@
 
 > MoonBit 1.0 之前 mooncakes.io 仅接受 0.x 版本；仓库的 v1.1.0 功能里程碑以 mooncakes 版本 0.11.0 发布。
 
+## Unreleased
+
+- Add CLI dry-run mode that prints the generated request JSON without sending.
+- Add a runnable batch send example.
+
 ## v1.1.0
 
 - Add PushSubscription serialization and expiration checks.

@@ -101,6 +101,7 @@ CLI 通过环境变量接收输入：
 | `WEBPUSH_VAPID_SUBJECT` | `mailto:...` 或 `https://...` |
 | `WEBPUSH_PAYLOAD` | 可选，待发送文本 |
 | `WEBPUSH_MOCK` | 设为 `1` 时使用 MockTransport |
+| `WEBPUSH_DRY_RUN` | 设为 `1` 时只输出请求 JSON，不发送 |
 
 PowerShell 示例：
 
@@ -114,6 +115,15 @@ moon run --target wasm cmd/main
 ```
 
 去掉 `WEBPUSH_MOCK` 后会使用 native HTTP 适配器发送到真实订阅 endpoint。`examples/subscription.json` 是测试用占位订阅，不能用于真实投递。
+
+请求调试（不发送）：
+
+```powershell
+$env:WEBPUSH_DRY_RUN = "1"
+moon run --target wasm cmd/main
+```
+
+输出为一个 JSON 对象，包含 `method`、`url`、`headers` 和 `body`；`body` 是 base64url 编码的密文，无 payload 时为 `null`。
 
 CLI 退出码：
 

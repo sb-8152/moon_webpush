@@ -47,6 +47,26 @@ fn outcome_exit_code(outcome : @webpush.ResponseOutcome) -> Int32 {
 }
 
 ///|
+fn request_to_json(request : @webpush.HttpRequest) -> @json.Json {
+  let headers : Map[String, @json.Json] = Map([])
+  for (key, value) in request.headers {
+    headers.set(key, @json.Json::string(value))
+  }
+  let body = match request.body {
+    Some(body) => @json.Json::string(@webpush.base64url_encode(body[:]))
+    None => @json.Json::null()
+  }
+  @json.Json::object(
+    Map([
+      ("method", @json.Json::string(request.verb)),
+      ("url", @json.Json::string(request.url)),
+      ("headers", @json.Json::object(headers)),
+      ("body", body),
+    ]),
+  )
+}
+
+///|
 fn usage() -> Unit {
   println(
     "Usage: set the following environment variables and run this command:",
@@ -58,6 +78,9 @@ fn usage() -> Unit {
   println("  WEBPUSH_VAPID_SUBJECT     mailto:... or https://...")
   println("  WEBPUSH_PAYLOAD           optional payload text")
   println("  WEBPUSH_MOCK              1 to use the in-memory mock transport")
+  println(
+    "  WEBPUSH_DRY_RUN           1 to print the request JSON without sending",
+  )
 }
 
 ///|
@@ -101,6 +124,24 @@ async fn main {
     Some(text) => Some(@webpush.utf8_bytes(text))
     None => None
   }
+  let dry_run = match @env.get_env_var("WEBPUSH_DRY_RUN") {
+    Some("1") => true
+    _ => false
+  }
+  let vapid = @webpush.VapidConfig::new(private_key, subject)
+  let options = @webpush.SendOptions::new()
+  if dry_run {
+    let request = match
+      @webpush.build_request(subscription, payload, vapid, options) {
+      Ok(request) => request
+      Err(error) => {
+        println(error_label(error))
+        @env.exit(1)
+      }
+    }
+    println(request_to_json(request).stringify())
+    return
+  }
   let use_mock = match @env.get_env_var("WEBPUSH_MOCK") {
     Some("1") => true
     _ => false
@@ -116,13 +157,7 @@ async fn main {
     let value : &@webpush.Transport = native
     value
   }
-  let result = @webpush.send(
-    transport,
-    subscription,
-    payload,
-    @webpush.VapidConfig::new(private_key, subject),
-    @webpush.SendOptions::new(),
-  )
+  let result = @webpush.send(transport, subscription, payload, vapid, options)
   match result {
     Ok(delivery) => {
       println("status=\{delivery.status}")

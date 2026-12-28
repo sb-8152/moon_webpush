@@ -1,5 +1,6 @@
 import {
   "moonbitlang/core/env",
+  "moonbitlang/core/json",
   "sb-8152/moon_webpush" @webpush,
   "sb-8152/moon_webpush/transport_native",
 }
